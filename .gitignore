@@ -1,0 +1,9 @@
+nobel/
+tetris/
+.logs/
+node_modules/
+.venv/
+*.tgz
+brick/
+CLAUDE.md
+buildings.js

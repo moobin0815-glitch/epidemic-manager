@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>방역 책임자</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 시작 화면 -->
+  <section id="start" class="screen"></section>
+
+  <!-- 개념 설명 -->
+  <section id="intro" class="screen hidden"></section>
+
+  <!-- 게임 화면 -->
+  <section id="game" class="screen hidden">
+    <div id="hud"></div>
+    <div id="hud2"></div>
+    <div id="effects"></div>
+    <div id="pane-home" class="pane">
+      <div id="main">
+        <div id="left">
+          <div id="distTabs"></div>
+          <div id="cityWrap"><canvas id="city"></canvas><div id="labels"></div></div>
+          <div id="facInfo"></div>
+          <div id="legend"></div>
+          <div id="agenda"></div>
+          <div id="prompt"></div>
+          <div id="policies"></div>
+          <div id="tools"></div>
+          <div id="goRow"></div>
+          <div id="activeBar"></div>
+        </div>
+        <div id="right">
+          <div id="chartCtl"></div>
+          <canvas id="chartA" class="chart"></canvas>
+          <canvas id="chartB" class="chart"></canvas>
+          <div id="bedGauge"></div>
+          <div id="news"></div>
+        </div>
+      </div>
+    </div>
+    <div id="pane-react" class="pane hidden"></div>
+    <div id="pane-stats" class="pane hidden"><div id="paperBox"></div><canvas id="chartC" class="chart big"></canvas><div id="statsBox"></div></div>
+    <div id="pane-record" class="pane hidden"></div>
+    <nav id="tabs">
+      <button data-tab="home" class="on"><span>🏙</span>홈</button>
+      <button data-tab="react"><span>💬<i id="dot" class="dot hidden"></i></span>반응</button>
+      <button data-tab="stats"><span>📰</span>신문</button>
+      <button data-tab="record"><span>📋</span>기록</button>
+    </nav>
+  </section>
+
+  <!-- 결과 화면 -->
+  <section id="result" class="screen hidden"></section>
+
+  <script src="model.js"></script>
+  <script src="data_policy.js"></script>
+  <script src="random.js"></script>
+  <script src="data_agenda.js"></script>
+  <script src="data_agenda2.js"></script>
+  <script src="agenda.js"></script>
+  <script src="mood.js"></script>
+  <script src="policy.js"></script>
+  <script src="data_react.js"></script>
+  <script src="data_react2.js"></script>
+  <script src="react.js"></script>
+  <script src="data_paper.js"></script>
+  <script src="sprites.js"></script>
+  <script src="scenes_bg.js"></script>
+  <script src="data_scene.js"></script>
+  <script src="scenes.js"></script>
+  <script src="paper.js"></script>
+  <script src="facilities.js"></script>
+  <script src="facilities2.js"></script>
+  <script src="district.js"></script>
+  <script src="render.js"></script>
+  <script src="chart.js"></script>
+  <script src="ui.js"></script>
+  <script src="screens.js"></script>
+  <script src="intro.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
