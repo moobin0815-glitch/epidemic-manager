@@ -18,6 +18,7 @@
     if (rnd() < 0.7) put(intro + r(18, 28), rnd() < 0.5 ? 'lethal' : 'variant');
     put(intro + r(6, 14), 'cluster'); put(intro + r(16, 28), 'cluster');
     if (rnd() < 0.5) put(intro + r(10, 30), 'cluster');
+    if (G.opts && G.opts.scenario === 'chain') { [6, 13, 20, 27].forEach((o, i) => put(intro + o + r(0, 2), i === 2 && rnd() < 0.5 ? 'lethal' : 'variant')); }
     const more = r(2, 4);
     for (let i = 0; i < more; i++) put(intro + r(10, 36), 'import');
     G.sched = days; G.rnd = rnd;
@@ -69,7 +70,7 @@
     G.introDone = G.introDone || false;
     if (s === 'import' || s === 'community') { out.push(introCase(G, s, !G.introDone)); G.introDone = true; }
     else if (s === 'lethal') { G.model.variant *= 1.1; G.model.severeMul *= 1.35; G.model.deathH *= 1.25; out.push({ type: 'lethal', text: '치명률이 높은 변이가 확인되었습니다. 중증으로 진행하는 환자가 늘어날 수 있습니다.', cls: 'w' }); }
-    else if (s === 'variant') { G.model.variant *= 1.3; out.push({ type: 'variant', text: '새로운 변이가 확인되었습니다. 전파력이 이전보다 강해졌습니다.', cls: 'w' }); }
+    else if (s === 'variant') { G.model.variant *= (G.variantMul || 1.3); G.variantCount = (G.variantCount || 0) + 1; out.push({ type: 'variant', text: '새로운 변이가 확인되었습니다. 전파력이 이전보다 강해졌습니다.', cls: 'w' }); }
     else if (s === 'cluster') out.push(cluster(G));
     else if (!G.shadow && day > 2 && G.rnd() < 0.2 && G.introDone) {
       let t = MINOR.reduce((a, e) => a + e.w, 0) * G.rnd();

@@ -15,7 +15,7 @@
     const chk = Object.values(ev.checks).map(k => `<span class="ck ${k.ok ? 'ok' : 'no'}">${k.ok ? '✔' : '✘'} ${k.label} <i>(${k.value})</i></span>`).join('');
     const w = Object.keys(gr.weights).map(k => gr.list.find(g => g.key === k).name + ' ' + gr.weights[k] + '%').join(' · ');
     return sec(1, '최종 방역 성과 및 종합 평가', `
-      <div class="ov"><div class="ovg ${cls({ score: gr.overall })}">${gr.grade}</div><div><div class="ovt">종합 ${gr.overall}점</div><div class="rp-note">가중치: ${w}</div></div></div>
+      <div class="ov"><div class="ovg ${cls({ score: gr.overall })}">${gr.grade}</div><div><div class="ovt">종합 ${gr.overall}점</div><div class="rp-note">난이도 ${Levels.LEVELS[G.opts.level].name} · 시나리오 「${Levels.SCENARIOS[G.opts.scenario].name}」 · 가중치: ${w}</div></div></div>
       <div class="gcards">${cards}</div>
       <div class="cks">${chk}</div>
       <p class="rp-note">사망률은 두 가지로 봅니다. <b>실제 사망률</b> ${(ev.actualRate * 100).toFixed(1)}%(지금까지 사망자 ÷ 감염자), <b>예상 사망률</b> ${(ev.deathRate * 100).toFixed(1)}%(치료 중인 중증 환자의 예상 사망 포함, 성공 조건에 사용).</p>`);

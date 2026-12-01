@@ -70,7 +70,7 @@
     const m = G.model, d = m.day + 1;
     if (fx.econ) G.econ = clamp(G.econ + fx.econ, 0, 100);
     if (fx.sat) G.sat = clamp(G.sat + fx.sat, 0, 100);
-    if (fx.budget) G.budget += fx.budget;
+    if (fx.budget) G.budget = Math.max(0, G.budget + fx.budget); // 예산은 마이너스가 되지 않는다
     if (fx.trust) G.trust = clamp(G.trust + fx.trust, 0, 100);
     if (fx.media) G.media = clamp(G.media + fx.media, 0, 100);
     if (fx.politic) G.politic = clamp(G.politic + fx.politic, 0, 100);

@@ -45,19 +45,30 @@
       지금 이곳 이용 인원 ${Model.fmt(s.n)}명 · 확진 감염자 ${Model.fmt(s.conf)}명${s.n ? ` (${pct}%)` : ''}${extra}<br><span class="dim">${Districts.FAC_NOTE[f] || ''}</span></div>`;
   }
 
-  function card(k, v, s, cls) { return `<div class="card ${cls || ''}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`; }
+  // kind: core(핵심 지표) / aux(보조 지표). tip: 마우스를 올리면 나오는 개념 설명. alert: 긴급하게 확인할 지표
+  function card(k, v, s, cls, kind, tip, alert) { return `<div class="card ${kind || 'aux'} ${cls || ''} ${alert ? 'alert' : ''}" title="${tip || ''}"><div class="k">${kind === 'core' ? '★ ' : ''}${k}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`; }
 
   function updateHud(G) {
-    const m = G.model, c = Model.counts(m), seen = Model.confirmedNow(m), serious = c.I2 + c.H, est = G.rtEst;
+    const m = G.model, c = Model.counts(m), seen = Model.confirmedNow(m), serious = c.I2 + c.H, est = G.rtEst, infected = Model.infectedNow(c) > 0;
+    const dem = serious / Math.max(1, m.beds), use = c.H / Math.max(1, m.beds);
+    const rtBad = infected && est.v > 1.3, bedBad = dem >= 0.85, budBad = G.budget < 5, ecoBad = G.econ < 45, satBad = G.sat < 45;
     $('hud').innerHTML =
-      card('날짜', `${m.day + 1}일차`, Policy.isOver(G) ? '종료' : '종료일 미정') +
-      card('확진 감염자', Model.fmt(seen) + '명', `누적 확진 ${Model.fmt(Model.confEver(m))}명 · 숨은 감염 있음`) +
-      card('중증 수요 / 병상', `${Model.fmt(serious)} / ${Model.fmt(m.beds)}`, `수요율 ${Math.round(serious / Math.max(1, m.beds) * 100)}% · 가동률 ${Math.round(c.H / Math.max(1, m.beds) * 100)}%`, serious > m.beds ? 'bad' : serious >= m.beds * 0.8 ? 'warn' : '') +
-      card('사망자', Model.fmt(c.D) + '명', `인구 ${Model.fmt(Model.P.N)}명`, c.D ? 'bad' : '') +
-      (Model.infectedNow(c) === 0 ? card('추정 Rₜ', '—', '감염자 없음') : card('추정 Rₜ', est.v.toFixed(1), `오차 ±${est.sd.toFixed(1)} · ${est.v >= 1 ? '증가 추세' : '감소 추세'}`, est.v >= 1.05 ? 'bad' : est.v < 0.95 ? 'good' : 'warn')) +
-      card('예산', Math.round(G.budget), '매일 수입 +' + Math.round(2 + G.econ / 30), G.budget < 5 ? 'warn' : '') +
-      card('경제지수', Math.round(G.econ), '40 이상 유지', G.econ < 40 ? 'bad' : G.econ < 55 ? 'warn' : '') +
-      card('시민 만족도', Math.round(G.sat), `협조도 ${Math.round(G.comply * 100)}%`, G.sat < 40 ? 'bad' : G.sat < 55 ? 'warn' : '');
+      card('날짜', `${m.day + 1}일차`, Policy.isOver(G) ? '종료' : '종료일 미정', '', 'aux', '게임이 며칠째인지 보여 줍니다. 감염병이 언제 끝날지는 알 수 없습니다.') +
+      card('확진 감염자', Model.fmt(seen) + '명', `누적 확진 ${Model.fmt(Model.confEver(m))}명 · 숨은 감염 있음`, '', 'core', '검사로 확진된 현재 감염자 수입니다. 확진되지 않은 숨은 감염자는 포함되지 않아 실제 감염자는 더 많을 수 있습니다.') +
+      card('중증 수요 / 병상', `${Model.fmt(serious)} / ${Model.fmt(m.beds)}`, `수요율 ${Math.round(dem * 100)}% · 가동률 ${Math.round(use * 100)}%`, serious > m.beds ? 'bad' : serious >= m.beds * 0.8 ? 'warn' : '', 'core', '치료가 필요한 중증 환자(입원 대기 포함)와 병상 수입니다. 수요율 = (중증+입원) ÷ 병상, 가동률 = 입원 ÷ 병상. 수요가 병상을 넘으면 치료를 못 받는 환자가 생기고 사망 위험이 커집니다.', bedBad) +
+      card('사망자', Model.fmt(c.D) + '명', `인구 ${Model.fmt(Model.P.N)}명`, c.D ? 'bad' : '', 'core', '지금까지 사망한 시민 수입니다.') +
+      (infected ? card('추정 Rₜ', est.v.toFixed(1), `오차 ±${est.sd.toFixed(1)} · ${est.v >= 1 ? '증가 추세' : '감소 추세'}`, est.v >= 1.05 ? 'bad' : est.v < 0.95 ? 'good' : 'warn', 'core', '감염재생산지수: 감염자 한 명이 평균 몇 명에게 옮기는지(추정값, 오차 있음). 1보다 크면 유행이 커지고 작으면 줄어듭니다.', rtBad)
+        : card('추정 Rₜ', '—', '감염자 없음', '', 'core', '감염재생산지수: 감염자 한 명이 평균 몇 명에게 옮기는지. 감염자가 생기면 표시됩니다.')) +
+      card('예산', Math.round(G.budget), '매일 수입 +' + Math.round((2 + G.econ / 30) * Mood.incomeMul(G) * (G.incomeMul || 1)), budBad ? 'warn' : '', 'aux', '정책에 쓰는 돈입니다. 위기 때 쓸 예산이 없으면 필요한 정책을 못 쓸 수 있습니다. 매일 경제 상태에 따라 수입이 생깁니다.', budBad) +
+      card('경제지수', Math.round(G.econ), '40 이상 유지', G.econ < 40 ? 'bad' : G.econ < 55 ? 'warn' : '', 'aux', '도시 경제의 건강도입니다. 강한 규제와 큰 유행은 경제를 떨어뜨립니다. 성공 조건: 마지막에 40 이상.', ecoBad) +
+      card('시민 만족도', Math.round(G.sat), `협조도 ${Math.round(G.comply * 100)}%`, G.sat < 40 ? 'bad' : G.sat < 55 ? 'warn' : '', 'aux', '시민이 방역 정책에 만족하는 정도입니다. 낮아지면 협조도가 떨어져 같은 정책의 효과가 줄어듭니다. 성공 조건: 마지막에 40 이상.', satBad);
+    // 긴급 상황: 먼저 확인할 지표와 이유
+    const al = [];
+    if (bedBad) al.push(`🚨 중증 수요율 ${Math.round(dem * 100)}%: 병상이 곧 모자랍니다. 병상 확충·생활치료센터·의료진 파견, 환자 증가를 늦추는 정책을 확인하세요.`);
+    if (rtBad) al.push(`🚨 추정 Rₜ ${est.v.toFixed(1)}: 유행이 빠르게 커지고 있습니다. 접촉이나 전파 확률을 줄이고 검사·추적으로 숨은 감염을 찾는 정책을 확인하세요.`);
+    if (budBad) al.push('⚠ 예산이 거의 없습니다. 위기 때 쓸 정책 비용을 확보해야 합니다.');
+    if (ecoBad || satBad) al.push(`⚠ ${ecoBad ? '경제지수' : '시민 만족도'}가 기준(40) 가까이 내려갔습니다. 규제의 강도와 기간을 점검하세요.`);
+    $('alertBar').innerHTML = al.map(t => `<div class="al">${t}</div>`).join('');
   }
 
   // 민심 지표 줄: 신뢰도·공포도·경제 불안·언론 우호도·정치적 부담
@@ -72,13 +83,30 @@
       meter('방역 피로', G.fatigue, 'low', '규제가 길어질수록 쌓입니다. 높으면 협조도가 떨어지고 정치적 부담이 커집니다') + meter('실제 위험도', Mood.realRisk(G), 'low', '병상 부담·전파 추세·치명도로 본 감염병의 실제 위험. 시민의 공포(위험 인식)와 별개입니다');
   }
 
+  // 정책이 감염 모형의 어떤 요소를 바꾸는지(효과 크기는 공개하지 않는다)
+  function mechOf(P) {
+    const fx = P.fx || {}, out = [];
+    if (fx.mult) { const t = ['school', 'work', 'home'].filter(g => fx.mult[g] < 1).map(g => ({ school: '학교', work: '직장', home: '주거' }[g])); out.push(`접촉 횟수 ↓ (${t.join('·')})`); }
+    if (fx.mask) out.push('접촉당 전파 확률 ↓');
+    if (fx.isolate) out.push('확진자의 전파 기회 ↓');
+    if (fx.test) out.push('숨은 감염자 발견 ↑');
+    if (fx.trace) out.push('접촉자 추적으로 발견 ↑');
+    if (fx.bedsTemp || P.onStart === 'beds') out.push('의료 수용 능력 ↑');
+    if (fx.vaccRate) out.push('감수성 인구 ↓ (면역 형성)');
+    if (P.onStart === 'therapy') out.push('중증·사망 위험 ↓');
+    if (P.onStart === 'subsidy') out.push('경제·만족도 회복');
+    if (fx.comply) out.push('시민 협조도 ↑');
+    if (P.onStart === 'open') out.push('신뢰·협조 ↑');
+    return out.join(' · ');
+  }
+
   function policyCard(G, id, locked, sel, left) {
     const P = Policy.BY_ID[id], picked = sel.p.includes(id), reason = Policy.why(G, id, picked ? left + Mood.costOf(G, id) : left);
     const ok = !reason && !locked, cost = Mood.costOf(G, id), extra = Mood.extraCost(G, id), dp = P.strong ? Mood.delayP(G) : 0;
     const timing = (P.delay ? `효과까지 ${P.delay}일` : '즉시') + (P.dur > 1 ? ` · ${P.dur}일 유지` : '');
     const warn = reason === '국회 제동' ? '<div class="w">🏛 정치적 부담으로 국회가 제동을 걸었습니다</div>' : (dp > 0 ? `<div class="w">⚠ 정치적 부담: 시행 지연 ${Math.round(dp * 100)}%${extra ? ` · 정치 비용 +${extra}` : ''}</div>` : '');
     return `<button class="pol ${picked ? 'sel' : ''}" data-id="${id}" ${ok || picked ? '' : 'disabled'}>
-      <div class="cat">${Policy.CATS[P.cat]}${P.strong ? ' · 강한 규제' : ''}</div><div class="n">${P.name}${reason ? ` <i>(${reason})</i>` : ''}</div><div class="d">${P.desc}</div>
+      <div class="cat">${Policy.CATS[P.cat]}${P.strong ? ' · 강한 규제' : ''}</div><div class="n">${P.name}${reason ? ` <i>(${reason})</i>` : ''}</div>${G.hint && Levels.suggest(G)[id] ? `<div class="tip">💡 추천: ${Levels.suggest(G)[id]}</div>` : ''}<div class="d">${P.desc}</div><div class="mech">작동 원리: ${mechOf(P)}</div>
       <div class="m">경제 부담 ${dots(P.eco)}<br>시민 불만 ${dots(P.sa)}</div>${warn}
       <div class="c">예산 ${cost}${extra ? ` (+${extra})` : ''} · ${timing}</div></button>`;
   }
@@ -96,7 +124,7 @@
     const act = G.running.filter(r => r.to >= G.model.day + 1);
     $('activeBar').innerHTML = act.length ? '진행 중: ' + act.map(r => {
       const P = r.custom ? {} : Policy.BY_ID[r.id], d = G.model.day + 1;
-      return `<span class="chip ${r.from > d ? 'wait' : ''}">${r.name || P.name} ${r.from > d ? `(${r.from - d}일 뒤 시작)` : `(${r.to - d + 1}일 남음)`}</span>`;
+      return `<span class="chip ${r.from > d ? 'wait' : r.to - d + 1 <= 1 ? 'exp' : ''}">${r.name || P.name} ${r.from > d ? `(${r.from - d}일 뒤 시작)` : r.to - d + 1 <= 1 ? '(오늘 끝남)' : `(${r.to - d + 1}일 남음)`}</span>`;
     }).join('') : '진행 중인 정책 없음 (아무 대응도 없는 상태)';
   }
 
@@ -115,9 +143,12 @@
       }).join('')}</div>`;
     const polName = sel.p.length ? sel.p.map(id => Policy.BY_ID[id].name).join(', ') : '없음';
     const ready = sel.a != null && !locked && (agCostTotal(G, sel) <= G.budget);
+    const st = Policy.stable(G), d = G.model.day + 1, keep = G.running.filter(r => !r.custom && r.from <= d && r.to >= d);
+    const tip = st.ok ? `안정기입니다. 현재 정책을 유지하며 최대 3일을 한꺼번에 진행합니다(안건은 보류, 긴급 상황이 생기면 자동 중단).${st.expiring.length ? ' 곧 끝나는 정책: ' + st.expiring.join(', ') : ''}` : `3일 진행은 안정기에만 가능합니다: ${st.why[0]}`;
     $('goRow').innerHTML = `<button class="go" data-id="go" ${ready ? '' : 'disabled'}>${sel.a == null ? '먼저 오늘의 안건을 선택하세요' : '하루 진행 ▶'}</button>
-      <div class="go-s">안건: ${sel.a != null ? ag.choices[sel.a].label : '미선택'} · 상시 대책: ${polName}</div>`;
-    document.querySelectorAll('.agc, .go').forEach(b => (b.onclick = () => window.__pick(b.dataset.id)));
+      <button class="go3" data-id="go3" ${st.ok && !locked ? '' : 'disabled'} title="${tip}">⏩ 3일 진행(안정기)</button>
+      <div class="go-s">안건: ${sel.a != null ? ag.choices[sel.a].label : '미선택'} · 새로 고른 상시 대책: ${polName}<br>유지 중인 정책 ${keep.length}개${st.expiring.length ? ` (곧 끝남: ${st.expiring.join(', ')})` : ''} · ${st.ok ? '⏩ 3일 진행 가능' : '3일 진행 불가: ' + st.why[0]}</div>`;
+    document.querySelectorAll('.agc, .go, .go3').forEach(b => (b.onclick = () => window.__pick(b.dataset.id)));
   }
 
   // ---- 그래프: 기간 선택과 자동 축 ----
@@ -186,6 +217,12 @@
     if (r.vacc) news(`백신 접종으로 ${Model.fmt(r.vacc)}명이 면역을 얻었습니다.`, 'g');
     if (r.denied) news(`⚠ 병상이 부족해 중증 환자 ${Model.fmt(r.denied)}명이 입원하지 못했습니다!`, 'w');
     if (r.newDead) news(`사망자 ${Model.fmt(r.newDead)}명이 발생했습니다.`, 'w');
+    // 여러 정책이 함께 시행 중일 때는 개별 효과를 단정하지 않고 복합적 변화로 설명한다
+    if (day >= 6 && day % 3 === 0 && Model.infectedNow(Model.cached(G.model)) > 0) {
+      const act = G.running.filter(x => !x.custom && x.from <= day && x.to >= day), a = G.hist[day - 3], b = G.hist[day];
+      if (act.length >= 2 && a && b && a.rt != null && b.rt != null)
+        news(`📊 최근 3일 추정 Rₜ ${a.rt.toFixed(1)} → ${b.rt.toFixed(1)}. 시행 중인 정책 ${act.length}개(${act.map(x => Policy.BY_ID[x.id].name).join(', ')})와 시민의 자발적 행동, 면역자·감염자 변화가 함께 작용한 결과이며, 정책별 효과를 따로 떼어 말하기는 어렵습니다.`);
+    }
   }
 
   // 통계 탭: 경제지수·시민 만족도 추이와 요약

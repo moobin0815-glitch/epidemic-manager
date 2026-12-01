@@ -20,7 +20,7 @@
   const blocked = (G, id) => G.politic >= 70 && BLOCKED.includes(id);
   const extraCost = (G, id) => (PolicyData.BY_ID[id].strong && G.politic >= 55 ? Math.floor((G.politic - 50) / 10) : 0);
   const incomeMul = G => clamp(1 + (45 - G.politic) / 150, 0.7, 1.2);
-  const costOf = (G, id) => (id === 'wait' ? 0 : PolicyData.BY_ID[id].cost + extraCost(G, id));
+  const costOf = (G, id) => (id === 'wait' ? 0 : Math.ceil(PolicyData.BY_ID[id].cost * (['beds', 'center', 'staff'].includes(id) ? (G.bedCostMul || 1) : 1)) + extraCost(G, id));
 
   // 최초 발생 충격: 최초 확진자·중증 환자·사망자는 한 번만 일어나는 큰 사건이다
   function firsts(G, c) {
@@ -94,14 +94,14 @@
     G.fear = clamp(G.fear + (target - G.fear) * 0.2 + fs, 0, 100);
 
     // 방역 피로: 규제가 길어질수록 쌓이고, 규제를 풀면 서서히 풀린다
-    G.fatigue = clamp(G.fatigue + 1.4 * c.restrict - 0.8, 0, 100);
+    G.fatigue = clamp(G.fatigue + 1.4 * c.restrict * (G.fatMul || 1) - 0.8, 0, 100);
 
     G.trust = clamp(G.trust + (G.sat - 50) * 0.02 + (G.media - 50) * 0.025 - c.newDead - c.denied * 1.5 + ts + (goodDay ? 0.4 : 0) - (badDay ? 0.6 : 0), 0, 100);
     G.econFear = clamp(G.econFear + ((100 - G.econ) * 0.8 - G.econFear) * 0.2, 0, 100);
     // 정치적 부담: 효과적인 정책도 경제 피해·규제 피로로 쌓일 수 있고, 성과가 좋으면 줄어든다
     const polTarget = Math.max(0, 55 - G.sat) * 0.9 + Math.max(0, 40 - G.trust) * 0.7 + Math.max(0, 60 - G.econ) * 0.7 + c.strong * 7 + c.newDead * 3 + G.fatigue * 0.25
       - (goodDay ? 6 : 0) - Math.max(0, G.media - 55) * 0.25 + Math.max(0, 45 - G.media) * 0.25;
-    G.politic = clamp(G.politic + (polTarget - G.politic) * 0.2 + ps, 0, 100);
+    G.politic = clamp(G.politic + ((polTarget - G.politic) * 0.2 + ps) * (G.polMul || 1), 0, 100);
     const mt = 50 + (G.trust - 50) * 0.35 - (G.politic - 45) * 0.2 - G.fatigue * 0.08 + (goodDay ? 6 : 0) - (badDay ? 9 : 0);
     G.media = clamp(G.media + (mt - G.media) * 0.2 + ms, 0, 100);
   }

@@ -34,7 +34,7 @@
     opts = opts || {};
     const rng = makeRng(rngSeed || 1);
     const m = { rng, day: 0, beds: opts.beds || P.beds * P.SCALE, policy: newPolicy(), people: [], log: [], maxI: 0, overflowDays: 0, denied: 0,
-      variant: 1, deathH: P.deathH, severeMul: 1, jobShare: { school: 0, work: 0, home: 0 } };
+      variant: 1, deathH: P.deathH, deathI2: P.deathI2, severeMul: 1, jobShare: { school: 0, work: 0, home: 0 } };
     for (let i = 0; i < P.N; i++) {
       const r = rng(); // 학생 25%, 직장인 45%, 나머지는 주로 집에 있는 사람
       const job = r < 0.25 ? 'school' : r < 0.7 ? 'work' : 'home';
@@ -122,7 +122,7 @@
     let used = m.people.filter(x => x.st === 'H').length, denied = 0;
     waitBed.forEach(x => {
       if (used < m.beds) { x.st = 'H'; x.t = ri(m, P.hDays); used++; }
-      else { denied++; x.st = m.rng() < P.deathI2 ? 'D' : 'R'; }
+      else { denied++; x.st = m.rng() < m.deathI2 ? 'D' : 'R'; }
     });
     m.denied += denied;
     if (denied > 0) m.overflowDays++;

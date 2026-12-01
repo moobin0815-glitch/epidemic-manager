@@ -27,9 +27,15 @@
           <span style="color:var(--dim)">Rₜ가 1보다 크면 감염이 늘고, 작으면 줄어듭니다.</span></div>
       </div>
       <div class="box"><h3>시민 상태 색깔</h3><div style="line-height:2">${legend}</div></div>
+      <div class="box"><h3>난이도와 시나리오</h3><div class="opts">
+        <label>난이도 <select id="optLevel">${Object.keys(Levels.LEVELS).map(k => `<option value="${k}" ${k === 'normal' ? 'selected' : ''}>${Levels.LEVELS[k].name}</option>`).join('')}</select></label>
+        <label>시나리오 <select id="optScn">${Object.keys(Levels.SCENARIOS).map(k => `<option value="${k}">${Levels.SCENARIOS[k].name}</option>`).join('')}</select></label>
+        <label><input type="checkbox" id="optTut"> 튜토리얼 건너뛰기(숙련자)</label></div><div id="optDesc" class="rp-note"></div></div>
       <p class="sub">※ 이 게임의 감염병 수치는 실제 질병의 역학적 예측값이 아니라 교육용 시뮬레이션 값입니다.</p>
       <button class="big" id="startBtn">게임 시작</button>`;
-    $('startBtn').onclick = onStart;
+    const desc = () => { const L = Levels.LEVELS[$('optLevel').value] || Levels.LEVELS.normal, S = Levels.SCENARIOS[$('optScn').value] || Levels.SCENARIOS.basic; $('optDesc').innerHTML = `<b>${L.name}</b>: ${L.desc}<br><b>${S.name}</b>: ${S.brief}`; };
+    $('optLevel').onchange = $('optScn').onchange = desc; desc();
+    $('startBtn').onclick = () => { window.__opts = { level: $('optLevel').value || 'normal', scenario: $('optScn').value || 'basic', skipTut: !!$('optTut').checked }; onStart(); };
     show('start');
   }
 
@@ -61,8 +67,9 @@
           <span style="color:var(--dim)">선택한 정책: ${used}</span></div>
       </div>
       <div id="report"></div>
-      <button class="big" id="retryBtn">다시 도전</button>`;
-    $('retryBtn').onclick = onRetry;
+      <button class="big" id="retryBtn">같은 설정으로 다시 도전</button>
+      <button class="big alt" id="menuBtn">난이도·시나리오 바꾸기</button>`;
+    $('retryBtn').onclick = onRetry; $('menuBtn').onclick = () => window.__menu();
     show('result');
     Report.mount(G);
   }

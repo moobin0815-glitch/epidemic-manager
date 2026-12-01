@@ -12,15 +12,17 @@
     const model = Model.createModel(seed, { seed: 0, known: 0 }); // 감염병은 0명에서 시작한다
     const G = { seed, model, budget: 40, econ: 80, sat: 70, trust: 60, fear: 8, adapt: 0, fatigue: 0, firsts: {}, therapyOn: false, prevEver: 0, deathHist: [], econFear: 20, media: 50, politic: 10, baseBeds: model.beds, bedMod: [], tempComply: [], complyMod: 0, comply: 0.8,
       running: [], flags: {}, usedOnce: {}, used: {}, offer: [], hist: [{ day: 0, econ: 80, sat: 70, budget: 40, choice: null }], rtEst: null, advised: 0, forced: null, fired: null, spent: 0, spentTools: 0, plog: [], shadow: null };
+    G.opts = { level: opts.level || 'normal', scenario: opts.scenario || 'basic' };
     if (opts.shadow) G.shadow = true; // 정책을 쓰지 않았을 때를 비교하기 위한 같은 조건의 시뮬레이션
     RandomEv.schedule(G, seed);
+    if (typeof Levels !== 'undefined') Levels.apply(G, opts);
     G.endDay = 42 + Math.floor(G.rnd() * 17); // 끝나는 날은 42~58일 중 하나(플레이어에게 비공개)
     G.zeroDays = 0; G.timeline = [];
     if (opts.shadow) { G.offer = []; G.agenda = null; G.rtEst = estimateRt(G); return G; }
     G.offer = genOffer(G);
     G.agenda = Agenda.gen(G);
     G.rtEst = estimateRt(G);
-    G.shadowGame = newGame(seed, { shadow: true }); // 같은 시드·같은 첫 감염·같은 변이/집단감염 일정
+    G.shadowGame = newGame(seed, { shadow: true, level: opts.level, scenario: opts.scenario }); // 같은 시드·같은 첫 감염·같은 변이/집단감염 일정
     return G;
   }
 
@@ -86,7 +88,7 @@
       if (fx.isolate) pol.isolate = Math.max(pol.isolate, clamp(fx.isolate * r.f * em, 0, 0.95));
       if (fx.test) ['E1', 'E2', 'I1'].forEach(s => { pol.test[s] = Math.max(pol.test[s], Math.min(0.95, fx.test[s] * em)); });
       if (fx.trace) pol.trace = Math.max(pol.trace, fx.trace * em);
-      out.bedsTemp += (fx.bedsTemp || 0) * SC(); out.comply += fx.comply || 0; out.vacc += (fx.vaccRate || 0) * em;
+      out.bedsTemp += (fx.bedsTemp || 0) * SC(); out.comply += fx.comply || 0; out.vacc += (fx.vaccRate || 0) * em * Math.pow(G.vaccDecay || 1, G.variantCount || 0);
     });
     pol.probMul = maskKeep;
     return out;
@@ -113,7 +115,7 @@
     const m = G.model, d = m.day + 1, notes = [];
     let total = agIdx != null ? G.agenda.choices[agIdx].cost : 0;
     for (const id of ids) { if (why(G, id, Infinity)) return null; total += Mood.costOf(G, id); }
-    if (total > G.budget) return null;
+    if (total > 0 && total > G.budget) return null; // 비용이 없는 하루 진행은 예산이 부족해도 항상 가능하다
     const agenda = agIdx != null ? Agenda.resolve(G, agIdx) : null;
     G.spent += total;
     ids.forEach(id => {
@@ -149,7 +151,7 @@
     const curFrac = Model.infectedNow(c) / Model.P.N, seenFrac = Model.confirmedNow(m) / Model.P.N;
     const panic = Math.max(0, G.fear - 60), worry = Math.max(0, G.econFear - 50); // 지나친 공포·경제 불안은 경제와 만족도를 깎는다
     const stack = Math.max(0, agg.count - 2); // 여러 정책을 한꺼번에 오래 쓰면 규제 피로가 쌓인다
-    G.econ = clamp(G.econ + 2.2 - curFrac * 6 + agg.econ - panic * 0.025 - stack * 0.5 + clamp((35 - G.fear) * 0.012, -0.5, 0.5), 0, 100);
+    G.econ = clamp(G.econ + 2.2 - curFrac * 6 * (G.econMul || 1) + agg.econ * (agg.econ < 0 ? (G.econMul || 1) : 1) - panic * 0.025 - stack * 0.5 + clamp((35 - G.fear) * 0.012, -0.5, 0.5), 0, 100);
     G.sat = clamp(G.sat + 1.7 - seenFrac * 3 - newDead * 3 / SC() - denied * 4 / SC() + agg.sat - panic * 0.02 - worry * 0.02 - stack * 0.9 - G.fatigue * 0.008, 0, 100);
     G.rtEst = estimateRt(G);
     // 시민 심리: 최초 발생 충격, 사망 급증, 사재기. 공포는 위험 인식일 뿐 감염 모형의 위험은 바꾸지 않는다
@@ -165,7 +167,7 @@
       G.lastHoard = m.day; G.econ = clamp(G.econ - 1.5, 0, 100); G.sat = clamp(G.sat - 1, 0, 100);
       events.push({ type: 'hoard', text: '불안한 시민들이 마트에 몰려 생필품 사재기가 벌어졌습니다.', cls: 'w' });
     }
-    G.budget += Math.round((2 + G.econ / 30) * Mood.incomeMul(G));
+    G.budget += Math.round((2 + G.econ / 30) * Mood.incomeMul(G) * (G.incomeMul || 1));
     G.zeroDays = Model.infectedNow(c) === 0 ? G.zeroDays + 1 : 0;
     G.running = G.running.filter(r => r.to >= d);
     G.hist.push({ day: m.day, econ: G.econ, sat: G.sat, budget: G.budget, choice: ids.join(',') || 'wait', trust: G.trust, fear: G.fear, politic: G.politic, media: G.media, comply: G.comply, fatigue: G.fatigue, rt: G.rtEst.v, spent: G.spent });
@@ -195,6 +197,28 @@
     let k = cur >= 6 * SC() && seen / cur < 0.5 ? 'hidden' : serious >= m.beds * 0.7 ? 'beds' : G.econ < 50 ? 'econ' : G.sat < 50 ? 'sat' : rt > 1.2 ? 'fast' : rt < 0.8 ? 'slow' : 'calm';
     if (G.rnd() < 0.25) { const keys = Object.keys(tips); k = keys[Math.floor(G.rnd() * keys.length)]; }
     return tips[k];
+  }
+
+  // 안정기 판정: 3일 단위 진행이 가능한지(긴급·중요 상황이면 불가)와 그 이유
+  function stable(G) {
+    const m = G.model, c = Model.cached(m), cur = Model.infectedNow(c), ratio = (c.I2 + c.H) / Math.max(1, m.beds), est = G.rtEst ? G.rtEst.v : 0, why = [];
+    if (G.forced || (G.agenda && (G.agenda.id === 'hearing' || G.agenda.id === 'resign'))) why.push('정치적으로 중요한 안건이 대기 중');
+    if (!G.noTut && m.day < 3) why.push('튜토리얼 중');
+    const quiet = !G.firsts.conf && cur === 0; // 아직 아무 감염도 없는 평온한 준비 시기
+    if (!G.firsts.conf && cur > 0) why.push('숨은 감염이 시작된 정황');
+    else if (!quiet) {
+      // 안정기 = 감염이 작게 억제되어 있거나(전체의 0.3% 이하), 정점에서 충분히 줄어든 상태. 추정 Rₜ가 1보다 작아야 한다
+      const controlled = cur <= 0.003 * Model.P.N, declining = cur <= 0.6 * m.maxI;
+      if (!controlled && !declining) why.push('확산이 충분히 줄지 않음');
+      if (cur > 0 && est >= (controlled ? 1.05 : 1)) why.push('추정 Rₜ가 높음');
+    }
+    const lg = m.log; if (lg.length > 1 && lg[lg.length - 1].ov > lg[lg.length - 2].ov) why.push('병상이 모자란 상태');
+    if (ratio >= 0.5) why.push('중증 수요율이 높음');
+    if (G.fear >= 65) why.push('시민 공포가 높음');
+    if (G.politic >= 65) why.push('정치적 부담이 높음');
+    if (G.budget < 5) why.push('예산 부족');
+    const d = m.day + 1, expiring = G.running.filter(r => !r.custom && r.from <= d && r.to <= d + 2 && r.to >= d).map(r => BY_ID[r.id].name);
+    return { ok: why.length === 0, why, expiring };
   }
 
   // 끝나는 날(비공개)에 도달했거나, 감염자가 사라진 채 3일이 지났거나, 방역 책임자가 물러난 경우
@@ -234,5 +258,5 @@
     return { checks, ending, deathRate, actualRate, projected, rt, everInfected, deaths: c.D, maxI: m.maxI };
   }
 
-  root.Policy = { POLICIES, BY_ID, CATS, REROLL_COST, ADVICE_COST, newGame, canUse, why, reroll, advise, playDay, evaluate, isOver };
+  root.Policy = { POLICIES, BY_ID, CATS, REROLL_COST, ADVICE_COST, newGame, canUse, why, reroll, advise, playDay, evaluate, isOver, stable };
 })(window);
