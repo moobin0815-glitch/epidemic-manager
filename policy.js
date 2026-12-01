@@ -59,7 +59,7 @@
 
   // 정책 시작 때 한 번만 일어나는 효과. 알림 문장을 돌려준다
   const ON_START = {
-    beds: G => { G.baseBeds = Math.min(MAX_BEDS(), G.baseBeds + 5 * SC()); return '새 병상이 개설되었습니다.'; },
+    beds: G => { G.baseBeds = Math.min(MAX_BEDS(), G.baseBeds + 4 * SC()); return '새 병상이 개설되었습니다.'; },
     therapy: G => { G.therapyOn = true; G.model.deathH *= 0.5; G.model.severeMul *= 0.7; return '치료제가 도입되어 중증 진행과 사망 위험이 줄어듭니다.'; },
     subsidy: G => { G.econ = clamp(G.econ + 10, 0, 100); G.sat = clamp(G.sat + 6, 0, 100); return '재난지원금이 지급되어 경제와 시민 만족도가 회복되었습니다.'; },
     open: G => { G.sat = clamp(G.sat + 2, 0, 100); G.complyMod = Math.min(0.2, G.complyMod + 0.05); return '정보를 투명하게 공개해 정부를 믿는 시민이 늘었습니다.'; }

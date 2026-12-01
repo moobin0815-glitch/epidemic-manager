@@ -8,7 +8,7 @@
     N: 30000, SCALE: 150, UNIT: 10, // N: 시민(대표) 수, SCALE: 처음 기준(200명) 대비 배율, UNIT: 대표 1명이 나타내는 실제 시민 수
     contacts: 6, prob: 0.105,
     e1Days: [1, 3], e2Days: [1, 3], i1Days: [4, 6], i2Days: [1, 2], hDays: [5, 8],
-    severe: 0.25, deathH: 0.09, deathI2: 0.55, beds: 10, seed: 5,
+    severe: 0.25, deathH: 0.09, deathI2: 0.55, beds: 4, seed: 5,
     baseTest: { E1: 0, E2: 0, I1: 0.2 } // 아무 정책이 없을 때 하루 확진 확률(증상이 있어 스스로 검사)
   };
 
