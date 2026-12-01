@@ -93,16 +93,17 @@
       const g = fx.infect.group;
       const cand = m.people.filter(p => p.st === 'S' && !p.vacc && (g === 'any' || p.job === g));
       randomOf(G, cand, byEpi(G, fx.infect.n, cand.length)).forEach(x => { x.st = 'E1'; x.t = 1 + Math.floor(G.rnd() * 2); });
-      m._visKey = null;
+      Model.invalidate(m);
     }
     if (fx.find) {
       const cand = m.people.filter(p => !p.conf && (p.st === 'E1' || p.st === 'E2' || p.st === 'I1'));
       randomOf(G, cand, Math.min(cand.length, Math.max(cand.length ? 1 : 0, Math.round(fx.find.n * cand.length / 25)))).forEach(x => { x.conf = true; });
-      m._visKey = null;
+      Model.invalidate(m);
     }
     if (fx.vacc) {
       const cand = m.people.filter(p => p.st === 'S' && !p.vacc);
       randomOf(G, cand, (fx.vacc.n != null ? fx.vacc.n : fx.vacc) * SC()).forEach(x => { x.st = 'R'; x.vacc = true; });
+      Model.invalidate(m);
     }
   }
 

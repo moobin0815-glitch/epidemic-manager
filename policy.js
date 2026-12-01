@@ -6,17 +6,21 @@
   const MAX_BEDS = () => 40 * SC();
   const REROLL_COST = 2, ADVICE_COST = 4, OFFER_SIZE = 8;
 
-  function newGame(seed) {
+  function newGame(seed, opts) {
+    opts = opts || {};
     seed = seed || (Date.now() % 100000);
     const model = Model.createModel(seed, { seed: 0, known: 0 }); // 감염병은 0명에서 시작한다
     const G = { seed, model, budget: 40, econ: 80, sat: 70, trust: 60, fear: 8, adapt: 0, fatigue: 0, firsts: {}, therapyOn: false, prevEver: 0, deathHist: [], econFear: 20, media: 50, politic: 10, baseBeds: model.beds, bedMod: [], tempComply: [], complyMod: 0, comply: 0.8,
-      running: [], flags: {}, usedOnce: {}, used: {}, offer: [], hist: [{ day: 0, econ: 80, sat: 70, budget: 40, choice: null }], rtEst: null, advised: 0, forced: null, fired: null };
+      running: [], flags: {}, usedOnce: {}, used: {}, offer: [], hist: [{ day: 0, econ: 80, sat: 70, budget: 40, choice: null }], rtEst: null, advised: 0, forced: null, fired: null, spent: 0, spentTools: 0, plog: [], shadow: null };
+    if (opts.shadow) G.shadow = true; // 정책을 쓰지 않았을 때를 비교하기 위한 같은 조건의 시뮬레이션
     RandomEv.schedule(G, seed);
     G.endDay = 42 + Math.floor(G.rnd() * 17); // 끝나는 날은 42~58일 중 하나(플레이어에게 비공개)
     G.zeroDays = 0; G.timeline = [];
+    if (opts.shadow) { G.offer = []; G.agenda = null; G.rtEst = estimateRt(G); return G; }
     G.offer = genOffer(G);
     G.agenda = Agenda.gen(G);
     G.rtEst = estimateRt(G);
+    G.shadowGame = newGame(seed, { shadow: true }); // 같은 시드·같은 첫 감염·같은 변이/집단감염 일정
     return G;
   }
 
@@ -52,7 +56,7 @@
 
   function reroll(G) {
     if (G.budget < REROLL_COST) return false;
-    G.budget -= REROLL_COST;
+    G.budget -= REROLL_COST; G.spentTools += REROLL_COST;
     G.offer = genOffer(G);
     return true;
   }
@@ -99,6 +103,7 @@
   function vaccinate(m, rate) {
     let n = 0;
     m.people.forEach(x => { if (x.st === 'S' && !x.vacc && m.rng() < rate) { x.st = 'R'; x.vacc = true; n++; } });
+    Model.invalidate(m);
     return n;
   }
 
@@ -110,6 +115,7 @@
     for (const id of ids) { if (why(G, id, Infinity)) return null; total += Mood.costOf(G, id); }
     if (total > G.budget) return null;
     const agenda = agIdx != null ? Agenda.resolve(G, agIdx) : null;
+    G.spent += total;
     ids.forEach(id => {
       const P = BY_ID[id], dp = Mood.delayP(G);
       G.budget -= Mood.costOf(G, id); G.used[id] = (G.used[id] || 0) + 1;
@@ -117,9 +123,10 @@
       let delay = P.delay;
       if (P.strong && dp > 0 && G.rnd() < dp) { delay += 1; notes.push({ text: `정치적 부담으로 국회 협의가 길어져 「${P.name}」 시행이 하루 늦춰졌습니다.`, cls: 'w' }); }
       G.running.push({ id, from: d + delay, to: d + delay + P.dur - 1, f: 0.7 + G.rnd() * 0.45, started: false });
+      G.plog.push({ id, picked: d, from: d + delay, to: d + delay + P.dur - 1, delayed: delay > P.delay }); // 선택한 날과 효과가 시작되는 날을 구분해 기록
     });
     const events = RandomEv.roll(G);
-    const bonus = Mood.bonus(G); if (bonus) notes.push(bonus);
+    const bonus = G.shadow ? null : Mood.bonus(G); if (bonus) notes.push(bonus);
     G.tempComply = G.tempComply.filter(t => t.until >= d);
     G.bedMod = G.bedMod.filter(t => t.until >= d);
     const starts = [], agg = aggregate(G, d, starts);
@@ -161,7 +168,9 @@
     G.budget += Math.round((2 + G.econ / 30) * Mood.incomeMul(G));
     G.zeroDays = Model.infectedNow(c) === 0 ? G.zeroDays + 1 : 0;
     G.running = G.running.filter(r => r.to >= d);
-    G.hist.push({ day: m.day, econ: G.econ, sat: G.sat, budget: G.budget, choice: ids.join(',') || 'wait' });
+    G.hist.push({ day: m.day, econ: G.econ, sat: G.sat, budget: G.budget, choice: ids.join(',') || 'wait', trust: G.trust, fear: G.fear, politic: G.politic, media: G.media, comply: G.comply, fatigue: G.fatigue, rt: G.rtEst.v, spent: G.spent });
+    if (G.shadow) return { ids, events, newDead };
+    if (G.shadowGame) playDay(G.shadowGame, [], null); // 같은 날짜만큼 '정책 없음' 시뮬레이션도 함께 진행
     Mood.checkForced(G);
     G.offer = genOffer(G);
     G.agenda = Agenda.gen(G);
@@ -171,7 +180,7 @@
   // 전문가 자문: 방향 힌트를 준다. 가끔 틀린 말을 한다
   function advise(G) {
     if (G.budget < ADVICE_COST) return null;
-    G.budget -= ADVICE_COST; G.advised++;
+    G.budget -= ADVICE_COST; G.advised++; G.spentTools += ADVICE_COST;
     const m = G.model, c = Model.counts(m), cur = Model.infectedNow(c), seen = Model.confirmedNow(m), rt = Model.calcRt(m);
     const serious = c.I2 + c.H + c.I1 * 0.2;
     const tips = {
@@ -203,12 +212,13 @@
     const everInfected = Model.P.N - c.S - m.people.filter(p => p.vacc).length;
     // 사망률에는 지금 치료 중인 중증 환자 중 앞으로 사망할 것으로 예상되는 인원도 포함한다(끝나는 날 직전에 쏟아진 환자를 숨길 수 없도록)
     const projected = c.D + (c.H + c.I2) * m.deathH;
-    const deathRate = everInfected > 0 ? projected / everInfected : 0;
+    const deathRate = everInfected > 0 ? projected / everInfected : 0; // 성공 조건(예상 사망률)
+    const actualRate = everInfected > 0 ? c.D / everInfected : 0; // 지금까지 실제 사망률
     const rt = Model.calcRt(m);
     const checks = {
       beds: { ok: m.overflowDays === 0, label: '병상 초과 없음', value: m.overflowDays === 0 ? '초과 없음' : `초과 ${m.overflowDays}일` },
       rt: { ok: rt < 1, label: '마지막 날 Rₜ 1 미만', value: rt.toFixed(2) },
-      death: { ok: deathRate <= 0.05, label: '사망률 5% 이하', value: (deathRate * 100).toFixed(1) + '%' },
+      death: { ok: deathRate <= 0.05, label: '예상 사망률 5% 이하', value: (deathRate * 100).toFixed(1) + '%' },
       econ: { ok: G.econ >= 40, label: '경제지수 40 이상', value: Math.round(G.econ) },
       sat: { ok: G.sat >= 40, label: '시민 만족도 40 이상', value: Math.round(G.sat) }
     };
@@ -221,7 +231,7 @@
     else if (passed === 4) ending = 'success';
     else if (passed === 3) ending = 'partial';
     else ending = 'fail';
-    return { checks, ending, deathRate, rt, everInfected, deaths: c.D, maxI: m.maxI };
+    return { checks, ending, deathRate, actualRate, projected, rt, everInfected, deaths: c.D, maxI: m.maxI };
   }
 
   root.Policy = { POLICIES, BY_ID, CATS, REROLL_COST, ADVICE_COST, newGame, canUse, why, reroll, advise, playDay, evaluate, isOver };

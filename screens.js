@@ -13,10 +13,10 @@
         너무 강하게 막으면 경제와 시민 만족도가 무너집니다.</div>
       <div class="cols">
         <div class="box"><h3>이렇게 플레이하세요</h3>
-          1. 매일 나오는 정책 카드 중 <b>하나</b>를 고릅니다. 효과의 크기는 카드에 나오지 않고 결과로만 알 수 있습니다.<br>
+          1. 매일 <b>오늘의 안건</b>(필수)에 답하고, <b>상시 대책</b> 카드는 예산 한도 안에서 <b>여러 장</b> 고를 수 있습니다. 효과의 크기는 카드에 나오지 않고 결과로만 알 수 있습니다.<br>
           2. 정책은 효과가 나오기까지 며칠 걸리고 일정 기간 유지됩니다. 여러 정책을 겹칠 수 있습니다.<br>
           3. 도시에서는 <b>확진된 사람만</b> 색이 보입니다. 숨은 감염자는 건강한 사람처럼 보이니 조심하세요.<br>
-          4. 오른쪽 그래프에서 중증 환자가 파란 점선(병상)을 넘는지 지켜보세요.<br>
+          4. 오른쪽 그래프의 중증 환자 수와 아래 <b>병상 가동률</b> 막대를 지켜보세요. 중증 수요가 병상을 넘으면 의료체계가 무너집니다.<br>
           5. <b>감염병이 언제 끝날지는 아무도 모릅니다.</b> 유행이 끝나거나 정해진 기간이 지나면 결과 화면에서 엔딩이 나옵니다.</div>
         <div class="box"><h3>성공 조건 (5가지)</h3>
           ① 끝날 때까지 중증 환자가 병상을 넘지 않기<br>
@@ -27,6 +27,7 @@
           <span style="color:var(--dim)">Rₜ가 1보다 크면 감염이 늘고, 작으면 줄어듭니다.</span></div>
       </div>
       <div class="box"><h3>시민 상태 색깔</h3><div style="line-height:2">${legend}</div></div>
+      <p class="sub">※ 이 게임의 감염병 수치는 실제 질병의 역학적 예측값이 아니라 교육용 시뮬레이션 값입니다.</p>
       <button class="big" id="startBtn">게임 시작</button>`;
     $('startBtn').onclick = onStart;
     show('start');
@@ -53,15 +54,17 @@
       <div class="cols">
         <div class="box"><h3>성공 조건 점검</h3>${rows}</div>
         <div class="box"><h3>${G.model.day}일간의 기록</h3>
-          사망자 ${Model.fmt(ev.deaths)}명 (감염자 ${Model.fmt(ev.everInfected)}명 중 ${(ev.deathRate * 100).toFixed(1)}%)<br>
+          사망자 ${Model.fmt(ev.deaths)}명 (감염자 ${Model.fmt(ev.everInfected)}명 중 실제 ${(ev.actualRate * 100).toFixed(1)}% · 예상 ${(ev.deathRate * 100).toFixed(1)}%)<br>
           최대 동시 감염자 ${Model.fmt(ev.maxI)}명<br>
           병상 ${Model.fmt(G.model.beds)}개 · 병상 부족 ${G.model.overflowDays}일<br>
           경제지수 ${Math.round(G.econ)} · 시민 만족도 ${Math.round(G.sat)}<br>
           <span style="color:var(--dim)">선택한 정책: ${used}</span></div>
       </div>
+      <div id="report"></div>
       <button class="big" id="retryBtn">다시 도전</button>`;
     $('retryBtn').onclick = onRetry;
     show('result');
+    Report.mount(G);
   }
 
   root.Screens = { show, showStart, showResult };

@@ -52,7 +52,7 @@
     $('hud').innerHTML =
       card('날짜', `${m.day + 1}일차`, Policy.isOver(G) ? '종료' : '종료일 미정') +
       card('확진 감염자', Model.fmt(seen) + '명', `누적 확진 ${Model.fmt(Model.confEver(m))}명 · 숨은 감염 있음`) +
-      card('중증 환자', `${Model.fmt(serious)} / ${Model.fmt(m.beds)}`, '중증(I2+입원) / 병상', serious > m.beds ? 'bad' : serious >= m.beds * 0.8 ? 'warn' : '') +
+      card('중증 수요 / 병상', `${Model.fmt(serious)} / ${Model.fmt(m.beds)}`, `수요율 ${Math.round(serious / Math.max(1, m.beds) * 100)}% · 가동률 ${Math.round(c.H / Math.max(1, m.beds) * 100)}%`, serious > m.beds ? 'bad' : serious >= m.beds * 0.8 ? 'warn' : '') +
       card('사망자', Model.fmt(c.D) + '명', `인구 ${Model.fmt(Model.P.N)}명`, c.D ? 'bad' : '') +
       (Model.infectedNow(c) === 0 ? card('추정 Rₜ', '—', '감염자 없음') : card('추정 Rₜ', est.v.toFixed(1), `오차 ±${est.sd.toFixed(1)} · ${est.v >= 1 ? '증가 추세' : '감소 추세'}`, est.v >= 1.05 ? 'bad' : est.v < 0.95 ? 'good' : 'warn')) +
       card('예산', Math.round(G.budget), '매일 수입 +' + Math.round(2 + G.econ / 30), G.budget < 5 ? 'warn' : '') +
@@ -168,7 +168,7 @@
       series: [{ label: '중증 환자(명)', color: '#ff5470', data: sev }], line: { value: beds, label: '병상 ' + Model.fmt(G.model.beds), color: '#5aa2ff' } });
     const c = Model.counts(G.model), pct = Math.round((c.I2 + c.H) / Math.max(1, G.model.beds) * 100);
     const cls = pct >= 85 ? 'bad' : pct >= 50 ? 'warn' : 'good';
-    $('bedGauge').innerHTML = `<div class="bg ${cls}"><div class="bgt">병상 가동률 <b>${pct}%</b> <span>중증 ${Model.fmt(c.I2 + c.H)}명 / 병상 ${Model.fmt(G.model.beds)}개 (입원 ${Model.fmt(c.H)}명)</span></div><div class="bgb"><i style="width:${Math.min(100, pct)}%"></i></div></div>`;
+    $('bedGauge').innerHTML = `<div class="bg ${cls}"><div class="bgt">중증 수요율 <b>${pct}%</b> <span>병상 가동률 ${Math.round(c.H / Math.max(1, G.model.beds) * 100)}% (입원 ${Model.fmt(c.H)}명 ÷ 병상 ${Model.fmt(G.model.beds)}개) · 중증+대기 ${Model.fmt(c.I2 + c.H)}명</span></div><div class="bgb"><i style="width:${Math.min(100, pct)}%"></i></div></div>`;
     chartControls();
   }
 

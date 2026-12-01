@@ -54,13 +54,13 @@
       const pts = [];
       s.data.forEach((v, i) => { if (i >= Math.floor(x0) && i <= x1) pts.push([X(i), Y(v), v]); });
       if (!pts.length) return;
-      g.fillStyle = s.color + '33'; g.beginPath(); g.moveTo(pts[0][0], T + h);
-      pts.forEach(p => g.lineTo(p[0], p[1])); g.lineTo(pts[pts.length - 1][0], T + h); g.closePath(); g.fill();
+      if (!s.noFill) { g.fillStyle = s.color + '33'; g.beginPath(); g.moveTo(pts[0][0], T + h);
+        pts.forEach(p => g.lineTo(p[0], p[1])); g.lineTo(pts[pts.length - 1][0], T + h); g.closePath(); g.fill(); }
       g.strokeStyle = s.color; g.lineWidth = 2.5; g.lineJoin = 'round'; g.beginPath();
       pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke();
       g.fillStyle = s.color;
-      if (pts.length <= 60) pts.forEach(p => g.fillRect(p[0] - 2, p[1] - 2, 4, 4)); // 초기 소규모 변화가 눈에 띄도록 점을 찍는다
-      const l = pts[pts.length - 1]; g.fillRect(l[0] - 4, l[1] - 4, 8, 8);
+      if (!s.noFill && pts.length <= 60) pts.forEach(p => g.fillRect(p[0] - 2, p[1] - 2, 4, 4)); // 초기 소규모 변화가 눈에 띄도록 점을 찍는다
+      if (!s.noFill) { const l = pts[pts.length - 1]; g.fillRect(l[0] - 4, l[1] - 4, 8, 8); }
     });
     // 범례
     g.textAlign = 'left'; let lx = L + 6;

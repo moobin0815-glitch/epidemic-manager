@@ -51,7 +51,8 @@
   function counts(m) {
     const c = {};
     STATES.forEach(s => (c[s] = 0));
-    m.people.forEach(p => c[p.st]++);
+    c.V = 0; // 백신 접종자(상태는 R이지만 감염된 적 없음)
+    m.people.forEach(p => { c[p.st]++; if (p.vacc) c.V++; });
     return c;
   }
   function infectedNow(c) { return c.E1 + c.E2 + c.I1 + c.I2 + c.H; }
@@ -78,7 +79,8 @@
     const c = counts(m);
     m._cc = c; // 하루가 끝날 때마다 집계를 저장해 두고 화면은 이것을 쓴다
     m.maxI = Math.max(m.maxI, infectedNow(c));
-    m.log.push({ day: m.day, c, cur: infectedNow(c), confCur: confirmedNow(m), rt: calcRt(m) });
+    // beds: 그날의 병상, ov: 누적 병상 초과 일수, ever: 감염된 적 있는 사람 수(접종자 제외), conf: 누적 확진
+    m.log.push({ day: m.day, c, cur: infectedNow(c), confCur: confirmedNow(m), rt: calcRt(m), beds: m.beds, ov: m.overflowDays, ever: P.N - c.S - c.V });
   }
 
   // 하루를 진행한다. 반환값: 그날 새로 감염된 사람 수
@@ -131,8 +133,9 @@
 
   // 대표 시민 수를 실제 인원으로 바꿔 보기 좋게(예: 30 -> '3,000')
   const fmt = n => Math.round(n * P.UNIT).toLocaleString('ko-KR');
-  const cached = m => m._cc || counts(m);
-  const api = { cached, fmt, STATES, P, createModel, step, counts, infectedNow, confirmedNow, confEver, calcRt, newPolicy, makeRng };
+  const cached = m => m._cc || (m._cc = counts(m));
+  const invalidate = m => { m._cc = null; m._visKey = null; }; // 하루 중간에 상태를 바꾼 경우(사건·안건) 집계를 새로 계산하게 한다
+  const api = { invalidate, cached, fmt, STATES, P, createModel, step, counts, infectedNow, confirmedNow, confEver, calcRt, newPolicy, makeRng };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Model = api;
 })(typeof window !== 'undefined' ? window : globalThis);

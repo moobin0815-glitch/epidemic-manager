@@ -21,21 +21,22 @@
     const more = r(2, 4);
     for (let i = 0; i < more; i++) put(intro + r(10, 36), 'import');
     G.sched = days; G.rnd = rnd;
+    G.evRnd = Model.makeRng((seed || 1) + 4242); // 사건(첫 감염·집단감염)에서 누가 감염되는지 정하는 전용 난수
   }
 
   // 첫 감염: 해외 유입(소수, 일부는 공항에서 확진)·지역사회 첫 감염(소수가 숨어서 퍼진 상태)
   function introCase(G, kind, first) {
     const m = G.model, cand = m.people.filter(p => p.st === 'S');
-    const n = kind === 'community' ? (first ? 15 + Math.floor(G.rnd() * 26) : 6 + Math.floor(G.rnd() * 8)) : (first ? 4 + Math.floor(G.rnd() * 7) : 3 + Math.floor(G.rnd() * 5));
+    const n = kind === 'community' ? (first ? 15 + Math.floor(G.evRnd() * 26) : 6 + Math.floor(G.evRnd() * 8)) : (first ? 4 + Math.floor(G.evRnd() * 7) : 3 + Math.floor(G.evRnd() * 5));
     for (let i = 0; i < n && cand.length; i++) {
-      const x = cand.splice(Math.floor(G.rnd() * cand.length), 1)[0];
-      x.st = kind === 'community' && G.rnd() < 0.5 ? 'E1' : 'E2'; x.t = 1 + Math.floor(G.rnd() * 3);
-      if (kind === 'import' && G.rnd() < 0.5) x.conf = true; // 입국 검사에서 발견
+      const x = cand.splice(Math.floor(G.evRnd() * cand.length), 1)[0];
+      x.st = kind === 'community' && G.evRnd() < 0.5 ? 'E1' : 'E2'; x.t = 1 + Math.floor(G.evRnd() * 3);
+      if (kind === 'import' && G.evRnd() < 0.5) x.conf = true; // 입국 검사에서 발견
     }
     const text = kind === 'community'
       ? (first ? '지역사회에서 원인을 알 수 없는 감염이 시작된 정황이 확인됩니다. 아직 확진되지 않은 감염자가 이미 퍼져 있을 수 있습니다.' : '지역사회 내 새로운 감염 사례가 확인되었습니다.')
       : (first ? '해외에서 들어온 입국자 중 감염자가 확인되었습니다. 감염병이 지역사회에 퍼지기 시작할 수 있습니다.' : '해외 유입 감염 사례가 추가로 확인되었습니다.');
-    m._visKey = null;
+    Model.invalidate(m);
     return { type: kind, text, cls: 'w', first };
   }
 
@@ -50,14 +51,15 @@
   ];
 
   function cluster(G) {
-    const m = G.model, group = G.rnd() < 0.5 ? 'school' : 'work';
+    const m = G.model, group = G.evRnd() < 0.5 ? 'school' : 'work';
     const cand = m.people.filter(p => p.st === 'S' && p.job === group);
     let n = 0;
     const e = Model.infectedNow(Model.counts(m)), size = Math.max(3, Math.round(8 * e / 25));
     for (let i = 0; i < size && cand.length; i++) {
-      const x = cand.splice(Math.floor(G.rnd() * cand.length), 1)[0];
-      x.st = G.rnd() < 0.5 ? 'E1' : 'E2'; x.t = 1 + Math.floor(G.rnd() * 2); n++;
+      const x = cand.splice(Math.floor(G.evRnd() * cand.length), 1)[0];
+      x.st = G.evRnd() < 0.5 ? 'E1' : 'E2'; x.t = 1 + Math.floor(G.evRnd() * 2); n++;
     }
+    Model.invalidate(m);
     return { type: 'cluster', group, text: `${GROUP_NAME[group]}에서 집단감염이 발생했습니다! 아직 확진되지 않은 감염자가 퍼져 있을 수 있습니다.`, cls: 'w' };
   }
 
@@ -69,7 +71,7 @@
     else if (s === 'lethal') { G.model.variant *= 1.1; G.model.severeMul *= 1.35; G.model.deathH *= 1.25; out.push({ type: 'lethal', text: '치명률이 높은 변이가 확인되었습니다. 중증으로 진행하는 환자가 늘어날 수 있습니다.', cls: 'w' }); }
     else if (s === 'variant') { G.model.variant *= 1.3; out.push({ type: 'variant', text: '새로운 변이가 확인되었습니다. 전파력이 이전보다 강해졌습니다.', cls: 'w' }); }
     else if (s === 'cluster') out.push(cluster(G));
-    else if (day > 2 && G.rnd() < 0.2 && G.introDone) {
+    else if (!G.shadow && day > 2 && G.rnd() < 0.2 && G.introDone) {
       let t = MINOR.reduce((a, e) => a + e.w, 0) * G.rnd();
       for (const e of MINOR) { t -= e.w; if (t <= 0) { out.push(e.run(G)); break; } }
     }

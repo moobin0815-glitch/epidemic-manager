@@ -61,7 +61,7 @@ function pick(id) {
   UI.dayReport(G, r);
   const rx = React.add(G, r);
   Paper.add(G, r, rx);
-  G.timeline.push({ day: G.model.day, id: r.id, ids: r.ids, events: r.events.map(e => e.text), starts: r.starts.map(x => x.id), denied: r.denied, dead: r.newDead, agenda: r.agenda });
+  G.timeline.push({ day: G.model.day, id: r.id, ids: r.ids, events: r.events.map(e => e.text), evt: r.events.map(e => e.type), starts: r.starts.map(x => x.id), denied: r.denied, dead: r.newDead, agenda: r.agenda });
   refresh();
   if (Policy.isOver(G)) { setTimeout(() => Screens.showResult(G, startGame), 1800); return; }
   setTimeout(() => { locked = false; refresh(); }, 600); // 시민이 움직이는 모습을 잠깐 보여 준다
